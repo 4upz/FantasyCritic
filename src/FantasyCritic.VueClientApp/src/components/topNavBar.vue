@@ -8,7 +8,7 @@
       <b-navbar-toggle target="nav-collapse"></b-navbar-toggle>
 
       <b-collapse id="nav-collapse" is-nav>
-        <b-navbar-nav>
+        <b-navbar-nav class="site-links">
           <b-nav-item :to="{ name: 'howtoplay' }">
             <font-awesome-icon class="topnav-icon" icon="book-open" size="lg" fixed-width />
             <span class="full-nav">How to Play</span>
@@ -24,29 +24,20 @@
             <span class="full-nav">Games</span>
           </b-nav-item>
 
-          <b-nav-item :to="{ name: 'faq' }">
-            <font-awesome-icon class="topnav-icon" icon="question-circle" size="lg" fixed-width />
-            <span class="full-nav">FAQ</span>
-          </b-nav-item>
-
-          <b-nav-item :to="{ name: 'about' }">
-            <font-awesome-icon class="topnav-icon" icon="info-circle" size="lg" fixed-width />
-            <span class="full-nav">About</span>
-          </b-nav-item>
-
-          <b-nav-item :to="{ name: 'discordBot' }">
-            <font-awesome-icon :icon="['fab', 'discord']" size="lg" class="topnav-icon" fixed-width />
-            <span class="full-nav">Discord Bot</span>
-          </b-nav-item>
-
-          <b-nav-item :to="{ name: 'contact' }">
-            <font-awesome-icon class="topnav-icon" icon="envelope" size="lg" fixed-width />
-            <span class="full-nav">Contact</span>
-          </b-nav-item>
-
-          <b-nav-item :to="{ name: 'community' }">
-            <font-awesome-icon class="topnav-icon" icon="users" size="lg" fixed-width />
-            <span class="full-nav">Community</span>
+          <!-- From md up, the pages about the site are in a menu. The phone's list has room for them as they are. -->
+          <b-nav-item-dropdown class="d-none d-md-block" :toggle-class="{ 'nav-current': aboutPageIsCurrent }">
+            <template #button-content>
+              <font-awesome-icon class="topnav-icon" icon="info-circle" size="lg" fixed-width />
+              <span class="full-nav">About</span>
+            </template>
+            <b-dropdown-item v-for="page in aboutPages" :key="page.route" :to="{ name: page.route }">
+              <font-awesome-icon class="menu-icon" :icon="page.icon" fixed-width />
+              {{ page.text }}
+            </b-dropdown-item>
+          </b-nav-item-dropdown>
+          <b-nav-item v-for="page in aboutPages" :key="page.route" class="d-md-none" :to="{ name: page.route }">
+            <font-awesome-icon class="topnav-icon" :icon="page.icon" size="lg" fixed-width />
+            <span class="full-nav">{{ page.text }}</span>
           </b-nav-item>
 
           <b-nav-item href="https://store.fantasycritic.games" target="_blank">
@@ -103,14 +94,25 @@ import { mapState } from 'pinia';
 
 import { useAuthStore } from '@/store/authStore';
 
+const aboutPages = [
+  { route: 'about', text: 'About', icon: 'info-circle' },
+  { route: 'faq', text: 'FAQ', icon: 'question-circle' },
+  { route: 'contact', text: 'Contact', icon: 'envelope' },
+  { route: 'community', text: 'Community', icon: 'users' },
+  { route: 'discordBot', text: 'Discord Bot', icon: ['fab', 'discord'] }
+] as const;
+
 export default defineComponent({
   setup() {
     // What watches the nav's height. Not reactive: nothing renders from it.
     const watchers: { headerResize: ResizeObserver | null } = { headerResize: null };
-    return { watchers };
+    return { aboutPages, watchers };
   },
   computed: {
-    ...mapState(useAuthStore, ['isPlusUser', 'userInfoLoaded', 'isAuth', 'userInfo'])
+    ...mapState(useAuthStore, ['isPlusUser', 'userInfoLoaded', 'isAuth', 'userInfo']),
+    aboutPageIsCurrent(): boolean {
+      return aboutPages.some((page) => page.route === this.$route.name);
+    }
   },
   // From lg up the nav stays at the window's top. Its height, as --top-nav-height on the page, is how far what else
   // sticks to the top, and what a link scrolls to, stays below it.
@@ -201,24 +203,102 @@ export default defineComponent({
   }
 }
 
-@media screen and (min-width: 1001px) and (max-width: 1460px) {
-  .topnav-icon {
-    display: none;
+/* From md up, each of the site's links is a tile: its icon over a small word. The icon alone has the colour, so the two
+   don't compete. */
+@media only screen and (min-width: 768px) {
+  .site-links {
+    flex-wrap: nowrap;
+    margin-left: 4px;
+  }
+
+  .site-links :deep(.nav-link) {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    min-width: 54px;
+    height: 50px;
+    border-radius: 8px;
+  }
+
+  .site-links :deep(.nav-link:hover),
+  .site-links :deep(.nav-link.show) {
+    background-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .site-links :deep(.nav-link[aria-current]),
+  .site-links :deep(.nav-link.nav-current) {
+    background-color: rgba(var(--bs-primary-rgb), 0.16);
+  }
+
+  .site-links .full-nav,
+  .user-text {
+    color: var(--bs-body-color);
+  }
+
+  .site-links .full-nav {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 14px;
+    white-space: nowrap;
+  }
+
+  /* The icons come from different places, so each is given the same height. */
+  .site-links .topnav-icon {
+    width: 28px;
+    height: 22px;
+    margin: 0;
+    padding: 0;
+    object-fit: contain;
+  }
+
+  /* The purple is too dark on the bar for a small icon. */
+  .fc-plus-icon {
+    filter: brightness(1.4);
+  }
+
+  /* The menu's arrow, beside the icon so the word stays centred under it. */
+  .site-links :deep(.dropdown-toggle::after) {
+    position: absolute;
+    top: 15px;
+    right: 6px;
+    margin: 0;
+    color: var(--bs-secondary-color);
+  }
+
+  .menu-icon {
+    margin-right: 0.5rem;
+    color: var(--bs-primary);
+  }
+
+  /* A long name can't push the links onto a second line. */
+  .user-text {
+    display: inline-block;
+    max-width: 10rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
   }
 }
 
-/* Bootstrap's visually-hidden, so a link that shows only its icon is still named by its text. */
-@media only screen and (min-width: 768px) and (max-width: 1000px) {
-  .full-nav {
-    position: absolute !important;
-    width: 1px !important;
-    height: 1px !important;
-    padding: 0 !important;
-    margin: -1px !important;
-    overflow: hidden !important;
-    clip: rect(0, 0, 0, 0) !important;
-    white-space: nowrap !important;
-    border: 0 !important;
+@media only screen and (min-width: 992px) {
+  .site-links {
+    gap: 4px;
+    margin-left: 8px;
+  }
+
+  .site-links :deep(.nav-link) {
+    min-width: 66px;
+  }
+}
+
+@media only screen and (min-width: 1201px) {
+  .site-links {
+    gap: 10px;
+    margin-left: 16px;
   }
 }
 
