@@ -2,16 +2,12 @@
   <div class="sidebar-layout" :class="{ 'sidebar-collapsed': collapsed }">
     <div class="sidebar-layout-aside">
       <div class="sidebar-layout-rail">
-        <b-button
-          variant="secondary"
-          class="sidebar-collapse-toggle d-none d-lg-inline-flex"
-          :aria-controls="drawerId"
-          :aria-expanded="!collapsed"
-          :aria-label="collapsed ? 'Show Sidebar' : undefined"
-          @click="toggleCollapsed">
-          <sidebarIcon :open="!collapsed" />
-          <span v-if="!collapsed" class="ms-2">Hide Sidebar</span>
-        </b-button>
+        <div class="sidebar-layout-header d-none d-lg-block">
+          <span v-if="heading" class="sidebar-heading" :title="heading">{{ heading }}</span>
+          <button type="button" class="sidebar-collapse-toggle" :aria-controls="drawerId" :aria-expanded="!collapsed" :aria-label="toggleName" :title="toggleName" @click="toggleCollapsed">
+            <sidebarIcon :open="!collapsed" />
+          </button>
+        </div>
         <!-- The page's sidebar, in place from lg up and a sheet from the bottom below it. Collapsed, the same markup is
              the rail: sidebarItem, sidebarSection and sidebarActionGroup draw themselves for it, and a group opens it. In place, b-offcanvas still calls itself a modal dialog, which would hide the rest of the page from a screen reader.
              Its default label points at a title our header doesn't have. -->
@@ -82,7 +78,9 @@ export default defineComponent({
     SidebarIcon
   },
   props: {
-    collapsedStorageKey: { type: String, required: true }
+    collapsedStorageKey: { type: String, required: true },
+    // What the open sidebar is for, beside its toggle. It stays in view after the page's own title scrolls away.
+    heading: { type: String, default: undefined }
   },
   provide() {
     return {
@@ -117,6 +115,9 @@ export default defineComponent({
     };
   },
   computed: {
+    toggleName(): string {
+      return this.collapsed ? 'Show Sidebar' : 'Hide Sidebar';
+    },
     openSheetAction(): SidebarAction {
       return {
         key: 'open-sheet',
@@ -305,23 +306,70 @@ export default defineComponent({
     flex-direction: column;
     width: var(--sidebar-width);
     max-height: calc(100vh - var(--top-nav-height, 0px));
-    padding-top: var(--sidebar-padding);
+    /* Centres the toggle on the page title beside it. */
+    padding-top: 1.25rem;
   }
 
-  /* The same height with and without its text, and not squeezed by a long list below, so the actions under it don't
-     move as it opens. */
-  .sidebar-collapse-toggle {
+  /* Not squeezed by a long list. */
+  .sidebar-layout-header {
+    position: relative;
     flex-shrink: 0;
-    align-self: flex-start;
     height: 2.5rem;
-    margin: 0 var(--sidebar-padding) var(--sidebar-padding);
-    padding-left: calc((2.5rem - 1em - 2 * var(--bs-btn-border-width)) / 2);
+    margin: 0 var(--sidebar-padding) 0.25rem;
+  }
+
+  /* From the items' icons to just short of the toggle, on one line. It appears once the opening sidebar has mostly made
+     room for it, and goes before the toggle slides across it. */
+  .sidebar-heading {
+    position: absolute;
+    inset: 0 3rem 0 0.75rem;
+    overflow: hidden;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 2.5rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    transition: opacity 0.1s ease-in-out 0.1s;
+  }
+
+  .sidebar-collapsed .sidebar-heading {
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity 0.05s,
+      visibility 0s 0.05s;
+  }
+
+  /* An icon alone. Open, it's at the sidebar's right edge, out of the items' column of icons, so it doesn't read as one
+     of them; collapsed, it's at the top of the rail. It moves in step with the sidebar's width. */
+  .sidebar-collapse-toggle {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--bs-border-radius);
+    background: none;
+    color: var(--bs-secondary-color);
+    font-size: 1rem;
+    translate: calc(var(--sidebar-width) - 2.5rem - 2 * var(--sidebar-padding));
+    transition: translate 0.2s ease-in-out;
   }
 
   .sidebar-collapsed .sidebar-collapse-toggle {
-    width: 2.5rem;
-    padding-right: 0;
-    padding-left: 0;
+    translate: 0;
+  }
+
+  .sidebar-collapse-toggle:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: var(--bs-body-color);
+  }
+
+  .sidebar-collapse-toggle:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: -2px;
   }
 
   /* Scrolls when it's taller than the window: collapsed too, by wheel or touch, without a scrollbar to push the icons
@@ -351,6 +399,9 @@ export default defineComponent({
 
 @media (prefers-reduced-motion: reduce) {
   .sidebar-layout-aside,
+  .sidebar-collapse-toggle,
+  .sidebar-heading,
+  .sidebar-collapsed .sidebar-heading,
   .sidebar-bar {
     transition: none;
   }

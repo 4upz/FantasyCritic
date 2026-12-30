@@ -4,7 +4,7 @@
     Something went wrong with this league. Contact us on Discord or via email for support. Please include the league ID in your message (Linking the URL will do).
   </b-alert>
   <div v-if="league && leagueYear" class="league-page">
-    <sidebarLayout collapsed-storage-key="leagueActionsCollapsed">
+    <sidebarLayout collapsed-storage-key="leagueActionsCollapsed" :heading="leagueYear.settings.leagueYearName || league.leagueName">
       <template #sidebar>
         <leagueSidebar :royale="royale"></leagueSidebar>
       </template>
