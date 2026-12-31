@@ -200,8 +200,6 @@ export default defineComponent({
 
 .league-link {
   display: inline-block;
-  text-decoration: underline;
-  text-underline-offset: 2px;
   overflow-wrap: anywhere;
 }
 </style>
