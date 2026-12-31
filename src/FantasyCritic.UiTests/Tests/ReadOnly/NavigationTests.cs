@@ -62,7 +62,7 @@ public sealed class NavigationTests : UiTestBase
         await page.GotoAsync("/about");
         await Expect(Ui.Heading(page, "About")).ToBeVisibleAsync();
 
-        await page.GetByRole(AriaRole.Navigation).GetByRole(AriaRole.Link, new() { Name = "FAQ" }).ClickAsync();
+        await ClickInAboutMenuAsync(page, "FAQ");
         await Expect(Ui.Heading(page, "Frequently Asked Questions")).ToBeVisibleAsync();
 
         await page.GoBackAsync();
@@ -100,7 +100,7 @@ public sealed class NavigationTests : UiTestBase
         ForgetProblems();
 
         await page.UnrouteAsync(basicData);
-        await page.GetByRole(AriaRole.Navigation).GetByRole(AriaRole.Link, new() { Name = "FAQ" }).ClickAsync();
+        await ClickInAboutMenuAsync(page, "FAQ");
         await Expect(Ui.Heading(page, "Frequently Asked Questions")).ToBeVisibleAsync();
         await Expect(page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Alert)).ToHaveCountAsync(0);
     }
@@ -138,11 +138,27 @@ public sealed class NavigationTests : UiTestBase
     }
 
     [Test]
+    public async Task HowToPlayMovesToTheAboutMenuWhenSignedIn()
+    {
+        var loggedOutPage = await NewPageAsync();
+        await loggedOutPage.GotoAsync("/about");
+        await Expect(HowToPlayInBar(loggedOutPage)).ToBeVisibleAsync();
+
+        var user = await NewUserAsync();
+        var page = await NewSignedInPageAsync(user, "/about");
+        await Expect(page.GetByRole(AriaRole.Navigation).GetByRole(AriaRole.Button, new() { Name = user.DisplayName })).ToBeVisibleAsync();
+        await Expect(HowToPlayInBar(page)).ToBeHiddenAsync();
+
+        await ClickInAboutMenuAsync(page, "How to Play");
+        await Expect(Ui.Heading(page, "How to Play")).ToBeVisibleAsync();
+    }
+
+    [Test]
     public async Task PhoneNavOpensFromTheToggler()
     {
         var page = await NewPageAsync(new ViewportSize { Width = 375, Height = 812 });
         await page.GotoAsync("/about");
-        var howToPlay = page.GetByRole(AriaRole.Navigation).GetByRole(AriaRole.Link, new() { Name = "How to Play" });
+        var howToPlay = HowToPlayInBar(page);
         var toggler = page.GetByRole(AriaRole.Button, new() { Name = "Toggle navigation" });
 
         await Expect(howToPlay).ToBeHiddenAsync();
@@ -155,5 +171,15 @@ public sealed class NavigationTests : UiTestBase
         await toggler.ClickAsync();
         await howToPlay.ClickAsync();
         await Expect(Ui.Heading(page, "How to Play")).ToBeVisibleAsync();
+    }
+
+    private static ILocator HowToPlayInBar(IPage page) =>
+        page.GetByRole(AriaRole.Navigation).GetByRole(AriaRole.Link, new() { Name = "How to Play" });
+
+    private static async Task ClickInAboutMenuAsync(IPage page, string name)
+    {
+        var nav = page.GetByRole(AriaRole.Navigation);
+        await nav.GetByRole(AriaRole.Button, new() { Name = "About", Exact = true }).ClickAsync();
+        await nav.GetByRole(AriaRole.Menuitem, new() { Name = name, Exact = true }).ClickAsync();
     }
 }
