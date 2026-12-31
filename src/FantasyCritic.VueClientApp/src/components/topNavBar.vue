@@ -9,7 +9,8 @@
 
       <b-collapse id="nav-collapse" is-nav>
         <b-navbar-nav class="site-links">
-          <b-nav-item :to="{ name: 'howtoplay' }">
+          <!-- In the bar for new visitors. Someone logged in finds it in the About menu, except on a phone. -->
+          <b-nav-item :class="{ 'd-md-none': howToPlayIsInMenu }" :to="{ name: 'howtoplay' }">
             <font-awesome-icon class="topnav-icon" icon="book-open" size="lg" fixed-width />
             <span class="full-nav">How to Play</span>
           </b-nav-item>
@@ -30,7 +31,7 @@
               <font-awesome-icon class="topnav-icon" icon="info-circle" size="lg" fixed-width />
               <span class="full-nav">About</span>
             </template>
-            <b-dropdown-item v-for="page in aboutPages" :key="page.route" :to="{ name: page.route }">
+            <b-dropdown-item v-for="page in aboutMenuPages" :key="page.route" :to="{ name: page.route }">
               <font-awesome-icon class="menu-icon" :icon="page.icon" fixed-width />
               {{ page.text }}
             </b-dropdown-item>
@@ -94,6 +95,7 @@ import { mapState } from 'pinia';
 
 import { useAuthStore } from '@/store/authStore';
 
+const howToPlayPage = { route: 'howtoplay', text: 'How to Play', icon: 'book-open' } as const;
 const aboutPages = [
   { route: 'about', text: 'About', icon: 'info-circle' },
   { route: 'faq', text: 'FAQ', icon: 'question-circle' },
@@ -110,8 +112,15 @@ export default defineComponent({
   },
   computed: {
     ...mapState(useAuthStore, ['isPlusUser', 'userInfoLoaded', 'isAuth', 'userInfo']),
+    // Also until the user has loaded, so that the links don't move under someone logged in.
+    howToPlayIsInMenu(): boolean {
+      return this.isAuth || !this.userInfoLoaded;
+    },
+    aboutMenuPages() {
+      return this.howToPlayIsInMenu ? [howToPlayPage, ...aboutPages] : aboutPages;
+    },
     aboutPageIsCurrent(): boolean {
-      return aboutPages.some((page) => page.route === this.$route.name);
+      return this.aboutMenuPages.some((page) => page.route === this.$route.name);
     }
   },
   // From lg up the nav stays at the window's top. Its height, as --top-nav-height on the page, is how far what else
