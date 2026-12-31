@@ -12,7 +12,10 @@
         <template #cell(gameName)="data">
           <span class="game-name-cell">
             <masterGamePopover :master-game="data.item.masterGame"></masterGamePopover>
-            <span v-if="isCounterPickRow(data.item)" class="badge tag-badge counter-pick-badge">Counter Pick</span>
+            <span v-if="isCounterPickRow(data.item)" v-b-popover.hover.focus.top="counterPickText" class="badge tag-badge counter-pick-badge">
+              <span aria-hidden="true">CPK</span>
+              <span class="visually-hidden">{{ counterPickText.title }}</span>
+            </span>
           </span>
         </template>
         <template #cell(maximumReleaseDate)="data">
@@ -20,7 +23,7 @@
         </template>
         <template #cell(league)="data">
           <ul class="league-list" role="list">
-            <li v-for="leaguePublisherSet in getSortedLeaguePublisherSets(data.item)" :key="leaguePublisherSet.leagueID">
+            <li v-for="leaguePublisherSet in data.item.leaguePublisherSets" :key="leaguePublisherSet.leagueID">
               <router-link :to="{ name: 'league', params: { leagueid: leaguePublisherSet.leagueID, year: leaguePublisherSet.year } }" class="league-link">{{
                 leaguePublisherSet.leagueName
               }}</router-link>
@@ -54,6 +57,7 @@ import { DateTime } from 'luxon';
 
 import type { GameNewsViewModel, SingleGameNewsPublisherViewModel, SingleGameNewsViewModel } from '@/api/clients';
 import { useAuthStore } from '@/store/authStore';
+import type { PopoverContent } from '@/types/vueTypes';
 import ToggleSwitch from '@/components/generic/toggleSwitch.vue';
 import MasterGamePopover from '@/components/shared/masterGamePopover.vue';
 
@@ -73,8 +77,13 @@ export default defineComponent({
     const userGameNewsFields: TableField<SingleGameNewsViewModel>[] = [{ key: 'league', label: 'League', sortable: true, thClass: ['bg-primary'] }];
     const leagueGameNewsFields: TableField<SingleGameNewsViewModel>[] = [{ key: 'publisher', label: 'Publisher', sortable: true, thClass: ['bg-primary'] }];
 
+    const counterPickText: PopoverContent = {
+      title: 'Counter Pick',
+      body: 'Counter picks are essentially bets against a game.'
+    };
+
     const id = useId();
-    return { baseGameNewsFields, userGameNewsFields, leagueGameNewsFields, headingID: `game-news-${id}`, tableID: `game-news-table-${id}` };
+    return { counterPickText, baseGameNewsFields, userGameNewsFields, leagueGameNewsFields, headingID: `game-news-${id}`, tableID: `game-news-table-${id}` };
   },
   components: {
     MasterGamePopover,
@@ -124,9 +133,10 @@ export default defineComponent({
       }
 
       return this.gameNewsItems.flatMap((game) => {
-        const owned = game.leaguePublisherSets.filter((x) => !x.counterPick);
-        const counterPicked = game.leaguePublisherSets.filter((x) => x.counterPick);
-        return [owned, counterPicked].filter((sets) => sets.length > 0).map((leaguePublisherSets) => ({ ...game, leaguePublisherSets }));
+        const leaguePublisherSets = this.getSortedLeaguePublisherSets(game);
+        const owned = leaguePublisherSets.filter((x) => !x.counterPick);
+        const counterPicked = leaguePublisherSets.filter((x) => x.counterPick);
+        return [owned, counterPicked].filter((sets) => sets.length > 0).map((sets) => ({ ...game, leaguePublisherSets: sets }));
       });
     }
   },

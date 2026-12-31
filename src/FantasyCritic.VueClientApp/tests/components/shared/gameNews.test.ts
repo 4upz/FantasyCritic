@@ -41,7 +41,8 @@ function mountNews(news: GameNewsViewModel = gameNews, mode: 'user' | 'league' =
 function cellTexts(wrapper: ReturnType<typeof mountNews>) {
   return wrapper.findAll('tbody tr').map((row) => {
     const cells = row.findAll('td');
-    return { name: cells[0].text(), leagues: cells[2].findAll('li > a').map((link) => link.text()) };
+    const badge = cells[0].find('.badge');
+    return { name: cells[0].find('.game-name-cell > span').text(), badge: badge.exists() ? badge.find('.visually-hidden').text() : null, leagues: cells[2].findAll('li > a').map((link) => link.text()) };
   });
 }
 
@@ -76,8 +77,8 @@ describe('gameNews', () => {
   it('marks a counter pick beside the game name, and leaves an owned game unmarked', () => {
     const upcomingGames = [gameInLeagues('Bet Against', [{ leagueName: 'A', counterPick: true }]), gameInLeagues('Owned', [{ leagueName: 'A', counterPick: false }])];
     expect(cellTexts(mountNews({ upcomingGames, recentGames: [] }))).toEqual([
-      { name: expect.stringMatching(/^Bet Against\s*Counter Pick$/), leagues: ['A'] },
-      { name: 'Owned', leagues: ['A'] }
+      { name: 'Bet Against', badge: 'Counter Pick', leagues: ['A'] },
+      { name: 'Owned', badge: null, leagues: ['A'] }
     ]);
   });
 
@@ -88,8 +89,8 @@ describe('gameNews', () => {
       { leagueName: 'A', counterPick: false }
     ];
     expect(cellTexts(mountNews({ upcomingGames: [gameInLeagues('Both', leagues)], recentGames: [] }))).toEqual([
-      { name: 'Both', leagues: ['A', 'C'] },
-      { name: expect.stringMatching(/^Both\s*Counter Pick$/), leagues: ['B'] }
+      { name: 'Both', badge: null, leagues: ['A', 'C'] },
+      { name: 'Both', badge: 'Counter Pick', leagues: ['B'] }
     ]);
   });
 
@@ -105,6 +106,6 @@ describe('gameNews', () => {
 
   it("doesn't split or mark games on a league's page", () => {
     const upcomingGames = [gameInLeagues('Bet Against', [{ leagueName: 'A', counterPick: true }])];
-    expect(cellTexts(mountNews({ upcomingGames, recentGames: [] }, 'league'))).toEqual([{ name: 'Bet Against', leagues: [] }]);
+    expect(cellTexts(mountNews({ upcomingGames, recentGames: [] }, 'league'))).toEqual([{ name: 'Bet Against', badge: null, leagues: [] }]);
   });
 });
