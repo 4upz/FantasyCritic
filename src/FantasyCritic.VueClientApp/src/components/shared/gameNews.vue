@@ -7,25 +7,25 @@
         <toggleSwitch id="recentReleasesToggle" v-model="recentReleasesMode" class="toggle" :labels="{ checked: 'Recent', unchecked: 'Upcoming' }" :width="100" />
       </template>
     </div>
-    <div v-if="gameNewsItems.length > 0">
-      <b-table :id="tableID" v-model:sort-by="sortBy" :items="gameNewsItems" :fields="gameNewsFields" bordered striped responsive small :per-page="perPage" :current-page="currentPage" class="mb-0">
+    <div v-if="gameNewsRows.length > 0">
+      <b-table :id="tableID" v-model:sort-by="sortBy" :items="gameNewsRows" :fields="gameNewsFields" bordered striped responsive small :per-page="perPage" :current-page="currentPage" class="mb-0">
         <template #cell(gameName)="data">
-          <masterGamePopover :master-game="data.item.masterGame"></masterGamePopover>
+          <span class="game-name-cell">
+            <masterGamePopover :master-game="data.item.masterGame"></masterGamePopover>
+            <span v-if="isCounterPickRow(data.item)" class="badge tag-badge counter-pick-badge">Counter Pick</span>
+          </span>
         </template>
         <template #cell(maximumReleaseDate)="data">
           {{ getReleaseDate(data.item) }}
         </template>
         <template #cell(league)="data">
-          <div class="league-pill-list">
-            <router-link
-              v-for="leaguePublisherSet in getSortedLeaguePublisherSets(data.item)"
-              :key="leaguePublisherSet.leagueID"
-              :to="{ name: 'league', params: { leagueid: leaguePublisherSet.leagueID, year: leaguePublisherSet.year } }"
-              class="league-pill-link">
-              <span class="league-pill-name">{{ leaguePublisherSet.leagueName }}</span>
-              <span v-if="mode === 'user' && leaguePublisherSet.counterPick" class="league-pill-counter-pick">Counter Pick</span>
-            </router-link>
-          </div>
+          <ul class="league-list" role="list">
+            <li v-for="leaguePublisherSet in getSortedLeaguePublisherSets(data.item)" :key="leaguePublisherSet.leagueID">
+              <router-link :to="{ name: 'league', params: { leagueid: leaguePublisherSet.leagueID, year: leaguePublisherSet.year } }" class="league-link">{{
+                leaguePublisherSet.leagueName
+              }}</router-link>
+            </li>
+          </ul>
         </template>
         <template #cell(publisher)="data">
           <span v-if="getPrimaryPublisherSet(data.item).counterPickPublisherID">
@@ -40,7 +40,7 @@
           </span>
         </template>
       </b-table>
-      <b-pagination v-model="currentPage" :total-rows="gameNewsItems.length" :per-page="perPage" :aria-controls="tableID" align="end" size="sm" class="my-0"></b-pagination>
+      <b-pagination v-model="currentPage" :total-rows="gameNewsRows.length" :per-page="perPage" :aria-controls="tableID" align="end" size="sm" class="my-0"></b-pagination>
     </div>
     <p v-else class="mb-0">No Games Found</p>
   </section>
@@ -115,6 +115,19 @@ export default defineComponent({
       }
 
       return this.gameNews.upcomingGames;
+    },
+    // A game can be owned in one league and counter picked in another. Those get a row each, so that the badge beside the
+    // name is true of every league in its row.
+    gameNewsRows(): SingleGameNewsViewModel[] {
+      if (this.mode !== 'user') {
+        return this.gameNewsItems;
+      }
+
+      return this.gameNewsItems.flatMap((game) => {
+        const owned = game.leaguePublisherSets.filter((x) => !x.counterPick);
+        const counterPicked = game.leaguePublisherSets.filter((x) => x.counterPick);
+        return [owned, counterPicked].filter((sets) => sets.length > 0).map((leaguePublisherSets) => ({ ...game, leaguePublisherSets }));
+      });
     }
   },
   watch: {
@@ -126,6 +139,9 @@ export default defineComponent({
   methods: {
     getSortedLeaguePublisherSets(game: SingleGameNewsViewModel): SingleGameNewsPublisherViewModel[] {
       return [...game.leaguePublisherSets].sort((a, b) => a.leagueName.toLowerCase().localeCompare(b.leagueName.toLowerCase()));
+    },
+    isCounterPickRow(game: SingleGameNewsViewModel): boolean {
+      return this.mode === 'user' && this.getPrimaryPublisherSet(game).counterPick;
     },
     getPrimaryPublisherSet(game: SingleGameNewsViewModel): SingleGameNewsPublisherViewModel {
       return game.leaguePublisherSets[0];
@@ -146,92 +162,31 @@ export default defineComponent({
   justify-content: space-between;
 }
 
-.league-pill-list {
-  display: flex;
+.game-name-cell {
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-.league-pill-name {
-  display: inline-flex;
   align-items: center;
-  line-height: 1;
+  gap: 0.25rem 0.5rem;
 }
 
-.league-pill-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.2rem 0.45rem;
-  border-radius: 999px;
-  border: 1px solid rgba(var(--bs-primary-rgb), 0.45);
-  background: rgba(var(--bs-primary-rgb), 0.12);
-  color: #f0f0f0;
-  text-decoration: none;
-  line-height: 1;
+.counter-pick-badge {
+  background-color: #aa1e1e;
 }
 
-.league-pill-link:hover,
-.league-pill-link:focus {
-  border-color: rgba(232, 179, 102, 0.7);
-  background: rgba(232, 179, 102, 0.2);
-  color: #fff;
-  text-decoration: none;
+.league-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-.league-pill-counter-pick {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  font-size: 0.7rem;
-  font-weight: 600;
-  padding: 0.12rem 0.35rem;
-  border-radius: 999px;
-  background: rgba(255, 193, 7, 0.25);
-  border: 1px solid rgba(255, 193, 7, 0.55);
-  color: #ffdf8a;
+.league-list li + li {
+  margin-top: 0.25rem;
 }
 
-@media (max-width: 767.98px) {
-  .league-pill-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-
-  .league-pill-link {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.2rem;
-    margin-bottom: 0;
-    padding: 0.28rem 0.45rem;
-    border: 1px solid rgba(var(--bs-primary-rgb), 0.35);
-    border-radius: 8px;
-    background: rgba(var(--bs-primary-rgb), 0.08);
-    color: #f0f0f0;
-    text-decoration: none;
-    line-height: 1.25;
-    word-break: normal;
-    overflow-wrap: break-word;
-  }
-
-  .league-pill-name {
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-
-  .league-pill-link:hover,
-  .league-pill-link:focus {
-    border-color: rgba(232, 179, 102, 0.6);
-    background: rgba(232, 179, 102, 0.16);
-    color: #fff;
-  }
-
-  .league-pill-counter-pick {
-    font-size: 0.62rem;
-    padding: 0.02rem 0.28rem;
-  }
+.league-link {
+  display: inline-block;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
 }
 </style>

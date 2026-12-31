@@ -21,15 +21,27 @@ function games(prefix: string, count: number): SingleGameNewsViewModel[] {
 
 const gameNews: GameNewsViewModel = { upcomingGames: games('Upcoming', 25), recentGames: games('Recent', 12) };
 
-function mountNews() {
+function gameInLeagues(gameName: string, leagues: { leagueName: string; counterPick: boolean }[]): SingleGameNewsViewModel {
+  const leaguePublisherSets = leagues.map((x) => ({ ...x, leagueID: x.leagueName, year: 2026, publisherID: 'p', publisherName: 'Publisher' }));
+  return { ...games(gameName, 1)[0], masterGame: { gameName }, gameName, leaguePublisherSets } as unknown as SingleGameNewsViewModel;
+}
+
+function mountNews(news: GameNewsViewModel = gameNews, mode: 'user' | 'league' = 'user') {
   return mount(GameNews, {
-    props: { gameNews, mode: 'user' },
+    props: { gameNews: news, mode },
     global: {
       stubs: {
         MasterGamePopover: { props: ['masterGame'], template: '<span>{{ masterGame.gameName }}</span>' },
         RouterLink: { template: '<a><slot /></a>' }
       }
     }
+  });
+}
+
+function cellTexts(wrapper: ReturnType<typeof mountNews>) {
+  return wrapper.findAll('tbody tr').map((row) => {
+    const cells = row.findAll('td');
+    return { name: cells[0].text(), leagues: cells[2].findAll('li > a').map((link) => link.text()) };
   });
 }
 
@@ -59,5 +71,40 @@ describe('gameNews', () => {
 
     await wrapper.find('#recentReleasesToggle').trigger('change');
     expect(firstGame(wrapper)).toBe('Recent 12');
+  });
+
+  it('marks a counter pick beside the game name, and leaves an owned game unmarked', () => {
+    const upcomingGames = [gameInLeagues('Bet Against', [{ leagueName: 'A', counterPick: true }]), gameInLeagues('Owned', [{ leagueName: 'A', counterPick: false }])];
+    expect(cellTexts(mountNews({ upcomingGames, recentGames: [] }))).toEqual([
+      { name: expect.stringMatching(/^Bet Against\s*Counter Pick$/), leagues: ['A'] },
+      { name: 'Owned', leagues: ['A'] }
+    ]);
+  });
+
+  it('gives a game owned in some leagues and counter picked in others a row for each', () => {
+    const leagues = [
+      { leagueName: 'C', counterPick: false },
+      { leagueName: 'B', counterPick: true },
+      { leagueName: 'A', counterPick: false }
+    ];
+    expect(cellTexts(mountNews({ upcomingGames: [gameInLeagues('Both', leagues)], recentGames: [] }))).toEqual([
+      { name: 'Both', leagues: ['A', 'C'] },
+      { name: expect.stringMatching(/^Both\s*Counter Pick$/), leagues: ['B'] }
+    ]);
+  });
+
+  it('counts the split rows when paging', () => {
+    const both = gameInLeagues('Both', [
+      { leagueName: 'A', counterPick: false },
+      { leagueName: 'B', counterPick: true }
+    ]);
+    const wrapper = mountNews({ upcomingGames: [...games('Upcoming', 9), both], recentGames: [] });
+    expect(wrapper.findAll('tbody tr')).toHaveLength(10);
+    expect(wrapper.findAll('button').some((button) => button.text() === '2')).toBe(true);
+  });
+
+  it("doesn't split or mark games on a league's page", () => {
+    const upcomingGames = [gameInLeagues('Bet Against', [{ leagueName: 'A', counterPick: true }])];
+    expect(cellTexts(mountNews({ upcomingGames, recentGames: [] }, 'league'))).toEqual([{ name: 'Bet Against', leagues: [] }]);
   });
 });
