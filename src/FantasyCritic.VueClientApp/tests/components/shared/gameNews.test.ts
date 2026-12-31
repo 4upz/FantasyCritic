@@ -94,6 +94,36 @@ describe('gameNews', () => {
     ]);
   });
 
+  it("sorts by the first league's name in both directions", async () => {
+    const upcomingGames = [
+      gameInLeagues('In B', [{ leagueName: 'b', counterPick: false }]),
+      gameInLeagues('In C', [{ leagueName: 'C', counterPick: false }]),
+      gameInLeagues('In D and A', [
+        { leagueName: 'D', counterPick: false },
+        { leagueName: 'A', counterPick: false }
+      ])
+    ];
+    const wrapper = mountNews({ upcomingGames, recentGames: [] });
+    const names = () => cellTexts(wrapper).map((x) => x.name);
+
+    await wrapper.findAll('th')[2].trigger('click');
+    expect(names()).toEqual(['In D and A', 'In B', 'In C']);
+
+    await wrapper.findAll('th')[2].trigger('click');
+    expect(names()).toEqual(['In C', 'In B', 'In D and A']);
+  });
+
+  it("sorts a league's games by publisher", async () => {
+    const upcomingGames = ['Zed', 'Abe', 'Moe'].map((publisherName) => {
+      const game = gameInLeagues(`${publisherName}'s Game`, [{ leagueName: 'A', counterPick: false }]);
+      return { ...game, leaguePublisherSets: [{ ...game.leaguePublisherSets[0], publisherName }] } as SingleGameNewsViewModel;
+    });
+    const wrapper = mountNews({ upcomingGames, recentGames: [] }, 'league');
+
+    await wrapper.findAll('th')[2].trigger('click');
+    expect(cellTexts(wrapper).map((x) => x.name)).toEqual(["Abe's Game", "Moe's Game", "Zed's Game"]);
+  });
+
   it('counts the split rows when paging', () => {
     const both = gameInLeagues('Both', [
       { leagueName: 'A', counterPick: false },

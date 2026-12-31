@@ -56,6 +56,7 @@ import type { BTableSortBy, TableField } from 'bootstrap-vue-next';
 import { DateTime } from 'luxon';
 
 import type { GameNewsViewModel, SingleGameNewsPublisherViewModel, SingleGameNewsViewModel } from '@/api/clients';
+import { defaultTableComparer } from '@/globalFunctions';
 import { useAuthStore } from '@/store/authStore';
 import type { PopoverContent } from '@/types/vueTypes';
 import ToggleSwitch from '@/components/generic/toggleSwitch.vue';
@@ -74,8 +75,12 @@ export default defineComponent({
       { key: 'gameName', label: 'Name', sortable: true, thClass: 'bg-primary' },
       { key: 'maximumReleaseDate', label: 'Release Date', sortable: true, thClass: 'bg-primary' }
     ];
-    const userGameNewsFields: TableField<SingleGameNewsViewModel>[] = [{ key: 'league', label: 'League', sortable: true, thClass: ['bg-primary'] }];
-    const leagueGameNewsFields: TableField<SingleGameNewsViewModel>[] = [{ key: 'publisher', label: 'Publisher', sortable: true, thClass: ['bg-primary'] }];
+    const userGameNewsFields: TableField<SingleGameNewsViewModel>[] = [
+      { key: 'league', label: 'League', sortable: true, thClass: ['bg-primary'], sortCompare: (a, b) => defaultTableComparer(a, b, 'leaguePublisherSets.0.leagueName') }
+    ];
+    const leagueGameNewsFields: TableField<SingleGameNewsViewModel>[] = [
+      { key: 'publisher', label: 'Publisher', sortable: true, thClass: ['bg-primary'], sortCompare: (a, b) => defaultTableComparer(a, b, 'leaguePublisherSets.0.publisherName') }
+    ];
 
     const counterPickText: PopoverContent = {
       title: 'Counter Pick',
